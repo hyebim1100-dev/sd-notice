@@ -1,0 +1,868 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>제약사 공지 이미지 만들기</title>
+<!-- 이 파일 하나만 있으면 됩니다. 더블클릭해서 크롬/엣지로 여세요. 설명은 README.md 참고. -->
+<meta name="claude:search" content="협력사별 제약사 공지 원문을 붙여넣으면 섹션별 색 띠가 있는 표 이미지(PNG)로 자동 변환하는 도구입니다. 여러 수신처 공지를 한 번에 넣으면 수신처별로 나눠 미리보기를 보여 주고, 기준일보다 지난 입고 예정 항목은 자동으로 빼되 다시 넣을 수 있습니다. 이미지를 한 장씩 또는 ZIP으로 저장할 수 있고, 회사색, 파스텔, 게시판 세 가지 카드형 디자인 중에서 고를 수 있으며, 품목이 많으면 자동으로 여러 장으로 나눕니다.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;800;900&display=swap" rel="stylesheet">
+<style>
+/*
+VOICE: 사무용 도구. 차분하고 정확하게, 붙여넣고 바로 저장.
+IDEA: 회사 공지 양식 한 장을 찍어내는 인쇄소 작업대.
+PICTURE: 실제 생성된 공지 표 이미지 미리보기가 곧 그림.
+COLOUR and TYPE: 흰 바탕, 진남색 #1f3a5f 잉크, 섹션 색은 공지 이미지와 동일. Noto Sans KR.
+LAYOUT: 위 붙여넣기 칸, 아래 수신처별 카드(항목 체크 + 미리보기 + 저장).
+*/
+:root{color-scheme:light dark;--bg:light-dark(#f4f6f9,#11161d);--card:light-dark(#fff,#1a212b);--ink:light-dark(#18222e,#e6ebf1);--mute:light-dark(#5d6b7a,#9aa7b5);--line:light-dark(#dde2e8,#2b3542);--navy:light-dark(#1f3a5f,#8fb4e3);--acc:#1565c0;--warn:light-dark(#fff4e5,#3a2a12);--warnink:light-dark(#8a4b00,#f3c27a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:1240px;margin:0 auto;padding:clamp(20px,3vw,40px) max(4vw,14px) 60px}
+h1{font-size:clamp(26px,4vw,36px);line-height:1.1;margin:0 0 6px;color:var(--navy);font-weight:900}
+.lead{color:var(--mute);margin:0 0 18px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px}
+textarea{width:100%;min-height:240px;font:15px/1.6 "Noto Sans KR",monospace;color:var(--ink);background:light-dark(#fbfcfd,#121820);border:1px solid var(--line);border-radius:10px;padding:12px;resize:vertical}
+select{font:600 15px "Noto Sans KR",sans-serif;min-height:44px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
+textarea:focus,select:focus-visible,button:focus-visible,input:focus-visible{outline:3px solid #6aa3e8;outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:12px}
+button{font:600 15px "Noto Sans KR",sans-serif;min-height:44px;padding:0 18px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+button.pri{background:var(--navy);border-color:var(--navy);color:light-dark(#fff,#0d1520)}
+button:disabled{opacity:.5;cursor:default}
+.hint{font-size:14px;color:var(--mute)}
+.rules{margin:10px 0 0;padding-left:18px;font-size:14px;color:var(--mute)}
+#bar{position:sticky;top:0;z-index:5;background:var(--bg);padding:12px 0;margin-top:18px;display:none;border-bottom:1px solid var(--line)}
+#bar.on{display:flex}
+.cards{display:grid;gap:18px;margin-top:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:18px}
+@media(max-width:860px){.card{grid-template-columns:minmax(0,1fr)}}
+.card h2{margin:0 0 4px;font-size:20px;line-height:1.3}
+.meta{font-size:14px;color:var(--mute);margin-bottom:10px}
+.items{display:grid;gap:6px;font-size:14px}
+.sec{font-weight:700;margin-top:8px;font-size:14px;display:flex;align-items:center;gap:6px}
+.sec i{width:10px;height:10px;border-radius:3px;display:inline-block}
+label.it{display:grid;grid-template-columns:22px minmax(0,1fr);gap:6px;padding:6px 8px;border-radius:8px;border:1px solid transparent;cursor:pointer}
+label.it:hover{border-color:var(--line)}
+label.it.off{opacity:.55;text-decoration:line-through}
+label.it input{width:18px;height:18px;margin:2px 0 0}
+.why{display:inline-block;margin-left:4px;font-size:12px;padding:1px 7px;border-radius:99px;background:var(--warn);color:var(--warnink);text-decoration:none}
+.note{background:var(--warn);color:var(--warnink);border-radius:8px;padding:8px 10px;font-size:13px;margin-top:8px}
+.prev{background:light-dark(#eef1f5,#0e131a);border-radius:10px;padding:10px;display:grid;place-items:center;min-height:160px}
+.prev{gap:12px}.pg{width:100%}.prev img{width:100%;height:auto;display:block;border-radius:4px;box-shadow:0 1px 6px #0002}
+.pgbtns{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:6px;font-size:13px;color:var(--mute)}.pgbtns button{min-height:36px;font-size:13px;padding:0 12px}
+.empty{color:var(--mute);text-align:center;padding:24px}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.btns button{font-size:14px;min-height:40px}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#1f3a5f;color:#fff;padding:10px 18px;border-radius:10px;font-size:15px;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90vw}
+#toast.on{opacity:1}
+@media(prefers-reduced-motion:reduce){#toast{transition:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>제약사 공지 이미지 만들기</h1>
+  <p class="lead">공지 원문을 붙여넣고 <b>이미지 만들기</b>를 누르면 수신처별 표 이미지가 만들어집니다. 여러 수신처 공지를 한꺼번에 넣어도 됩니다.</p>
+
+  <div class="panel">
+    <textarea id="src" placeholder="&quot;[(주)에스디메디컬] OOO 담당자님, 12/4 기준 제약사 공지 관련 안내드립니다.
+■ 품절·품절예상
+- 품목명(제약사): 내용 ▶ 거래처1, 거래처2
+입고 일정은 제약사 사정에 따라 변동될 수 있습니다. 확인 부탁드립니다. 감사합니다.&quot;"></textarea>
+    <div class="row">
+      <button class="pri" id="go">이미지 만들기</button>
+      <button id="sample">예시 넣기</button>
+      <button id="clear">지우기</button>
+      <label class="hint" for="theme">디자인</label>
+      <label class="hint" for="split">긴 공지</label>
+      <select id="split"><option value="auto">자동으로 나누기</option><option value="off">한 장으로</option></select>
+      <select id="theme"><option value="brand">회사색(빨강·금색)</option><option value="pastel">파스텔</option><option value="board">게시판</option><option value="memoMint">메모지(민트)</option><option value="memoPink">메모지(코랄)</option><option value="memoSky">메모지(하늘)</option><option value="note">포스트잇 노트</option></select>
+      <span class="hint" id="stat"></span>
+    </div>
+    <ul class="rules">
+      <li>문구는 원문 그대로 씁니다. 앞뒤 큰따옴표는 무시합니다. 인사말과 마무리 문구가 달라도 그대로 이미지에 들어갑니다.</li>
+      <li>거래처명 뒤 알파벳 표기(…(서초구)B, (B), (광진구B), A㉣ 등)는 자동으로 뺍니다.</li>
+      <li>기준일보다 입고 예정이 지난 항목은 자동으로 빠집니다. 항목 옆 체크로 다시 넣거나 뺄 수 있어요.</li>
+      <li>품목이 많아 이미지가 길어지면 자동으로 여러 장(2-1, 2-2)으로 나눠요. "긴 공지"에서 한 장으로 바꿀 수 있어요.</li>
+    </ul>
+  </div>
+
+  <div id="bar" class="row">
+    <button class="pri" id="zip">전체 ZIP 저장</button>
+    <span class="hint" id="barinfo"></span>
+  </div>
+  <div class="cards" id="cards"></div>
+</div>
+<div id="toast" role="status"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const toast=m=>{const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove('on'),2600)};
+
+const SAMPLE=`"[(주)에스디메디컬] 예시약품 담당자님, 12/4 기준 제약사 공지 관련 안내드립니다.
+■ 중단·정산·신규제한
+- 가나다정 10mg(예시제약): 신규금지 (26.11월 처방~) ▶ 예시내과의원(서초구)B, 샘플정형외과의원(강남구)
+■ 품절·품절예상
+- 라마바정(예시제약): 11/27 입고 예정 ▶ 예시내과의원(서초구)B
+- 사아자캡슐(샘플제약): 전 규격 품절, 12월 말 입고 예정 (11/30 입고분 전량 출하) ▶ 샘플정형외과의원(강남구)
+■ 일부 포장 품절 (대체 규격 주문 가능)
+- 차카타정(샘플제약): 30T, 12/24 입고, 300T 보유 ▶ 예시가정의학과의원(광진구B)
+■ 약가·공급가 변경
+- 파하정 5mg(예시제약): 약가 인하 516 → 483원 (12/1~) ▶ 예시내과의원(서초구)B
+입고 일정은 제약사 사정에 따라 변동될 수 있습니다. 확인 부탁드립니다. 감사합니다."`;
+
+/* ---------- 섹션 색 ---------- */
+function secColor(name){
+  if(/중단|정산|신규\s*제한|신규금지/.test(name))return '#c62828';
+  if(/일부\s*포장/.test(name))return '#1565c0';
+  if(/품절/.test(name))return '#e65100';
+  if(/회수|성상/.test(name))return '#00838f';
+  if(/수수료|정책/.test(name))return '#5d4037';
+  if(/약가|공급가/.test(name))return '#6a1b9a';
+  return '#546e7a';
+}
+
+/* ---------- 괄호 깊이 기준 쉼표 분리 ---------- */
+function splitTop(s,sep){
+  const out=[];let d=0,cur='';
+  for(let i=0;i<s.length;i++){
+    const c=s[i];
+    if(c==='('||c==='（')d++;else if((c===')'||c==='）')&&d>0)d--;
+    if(d===0&&s.startsWith(sep,i)){out.push(cur);cur='';i+=sep.length-1;continue}
+    cur+=c;
+  }
+  out.push(cur);return out.map(x=>x.trim()).filter(Boolean);
+}
+
+/* ---------- 거래처 알파벳 표기 제거 ---------- */
+function cleanClient(c){
+  let s=c.trim();
+  s=s.replace(/\s*\(\s*[A-Z]{1,2}\s*\)\s*$/,'');               // ...(B)
+  s=s.replace(/([가-힣0-9])\s*[A-Z]{1,2}[㉠-㉭①-⑳]?\)\s*$/,'$1)'); // (광진구B)
+  s=s.replace(/([)가-힣])\s*[A-Z]{1,2}[㉠-㉭①-⑳]?\s*$/,'$1');    // ...(서초구)B, A㉣
+  s=s.replace(/([)가-힣])\s*[㉠-㉭]\s*$/,'$1');
+  return s;
+}
+
+/* ---------- 날짜 판단 ---------- */
+const lastDay=(y,m)=>new Date(y,m,0).getDate();
+function fullYear(yy,baseY,m,baseM){
+  if(yy!=null)return yy<100?2000+yy:yy;
+  if(m-baseM>6)return baseY-1;
+  if(baseM-m>6)return baseY+1;
+  return baseY;
+}
+// 괄호 밖 텍스트에서 날짜 토큰 찾기
+function findDates(text,base){
+  let outside='',d=0;
+  for(const c of text){if(c==='(')d++;if(d===0)outside+=c;else outside+=' ';if(c===')'&&d>0)d--}
+  outside=outside.replace(/(?<![\d.])(\d{1,2})\.(\d{2})(?=\s*(입고|예정|도착))/g,'$1/$2'); // 12.09 입고 → 12/09
+  const re=/(?:(\d{2,4})\s*[.년]\s*)?(\d{1,2})\s*\/\s*(\d{1,2})(?:\s*~\s*(?:(\d{1,2})\s*\/\s*)?(\d{1,2}))?|(?:(\d{2,4})\s*[.년]\s*)?(\d{1,2})\s*월\s*(?:(\d)\s*주\s*차|(\d{1,2})\s*일|(말|초|중순|하순|상순))?/g;
+  const res=[];let m;
+  while((m=re.exec(outside))){
+    const after=outside.slice(re.lastIndex,re.lastIndex+8);
+    const before=outside.slice(Math.max(0,m.index-1),m.index);
+    if(/\d/.test(before))continue;
+    let y,mo,day,label=m[0].trim();
+    if(m[2]){
+      mo=+m[2];day=+m[3];
+      if(m[5]){mo=m[4]?+m[4]:mo;day=+m[5]}
+      else if(/^\s*~/.test(after))continue; // 12/1~ 같은 적용 시작일은 무시
+      if(/^\s*(mg|ml|g|T|C|정|캡)/i.test(after))continue;
+      if(mo<1||mo>12||day<1||day>31)continue;
+      y=fullYear(m[1]!=null?+m[1]:null,base.y,mo,base.m);
+    }else{
+      mo=+m[7];if(mo<1||mo>12)continue;
+      if(/^\s*~/.test(after))continue;
+      y=fullYear(m[6]!=null?+m[6]:null,base.y,mo,base.m);
+      if(m[8])day=Math.min(+m[8]*7,lastDay(y,mo));
+      else if(m[9])day=+m[9];
+      else if(m[10]==='초'||m[10]==='상순')day=10;
+      else if(m[10]==='중순')day=20;
+      else day=lastDay(y,mo);
+    }
+    res.push({date:new Date(y,mo-1,day),label,ib:/^\s*(입고|이후|중|경|예정)/.test(after)});
+  }
+  return res;
+}
+function pastReason(it,secName,base){
+  if(!base)return '';
+  if(!(/품절/.test(secName)||/입고/.test(it.content)||/^[^,(]*\d+\s*(월|\/)/.test(it.content)))return '';
+  const ds=findDates(it.content,base);if(!ds.length)return '';
+  const pick=ds.find(x=>x.ib)||ds[0];
+  return pick.date<base.date?`입고 ${pick.label} · 기준일 지남`:'';
+}
+
+/* ---------- 원문 파싱 ---------- */
+function parseAll(raw){
+  const lines=raw.replace(/\r/g,'').split('\n');
+  const notices=[];let cur=null,sec=null;
+  const strip=l=>l.replace(/^[\s"“”„]+|[\s"“”]+$/g,'');
+  const newNotice=(company,recip,tail)=>{
+    const dm=tail.match(/(\d{1,2})\s*\/\s*(\d{1,2})\s*(?:일\s*)?기준/)||tail.match(/(\d{1,2})\s*월\s*(\d{1,2})\s*일\s*기준/);
+    cur={company,recip,tail,mmdd:dm?dm[1].padStart(2,'0')+dm[2].padStart(2,'0'):'',dm,sections:[],footer:'',unknown:[]};
+    notices.push(cur);sec=null;last=null;
+  };
+  let last=null;
+  for(const rawLine of lines){
+    const l=strip(rawLine);
+    if(!l)continue;
+    const isSec=/^[■□▣◆]/.test(l),isItem=/^[-–•·▪▶]/.test(l);
+    // 머리말: [회사] ... 또는 "OOO 담당자님" 이 들어간 줄
+    const h=l.match(/^\[([^\]]+)\]\s*(.*)$/);
+    if(h||(!isSec&&!isItem&&/담당자\s*님/.test(l)&&(!cur||cur.sections.length))){
+      const asCo=h&&!/공지|안내/.test(h[1]);
+      const company=asCo?h[1].trim():'(주)에스디메디컬';
+      const rest=asCo?h[2]:l;
+      const r=rest.match(/^(.*?)\s*담당자\s*님(.*)$/);
+      let pre='',recip=r?r[1].trim():'';
+      const cut=recip.search(/[^.,!?。]*$/);
+      if(cut>0){pre=recip.slice(0,cut).trimEnd()+' ';recip=recip.slice(cut).trim()}
+      newNotice(company,recip,r?r[2].trim():rest);cur.pre=pre;continue;
+    }
+    if(!cur){newNotice('(주)에스디메디컬','',l);continue}
+    const s=l.match(/^[■□▣◆]\s*(.+)$/);
+    if(s){sec={name:s[1].trim(),items:[]};cur.sections.push(sec);last=null;continue}
+    // ㄴ 처방처: 거래처1, 거래처2  (항목 아래 줄로 오는 거래처)
+    if(last&&/^[ㄴ└↳]/.test(l)){
+      const t=l.replace(/^[ㄴ└↳]\s*/,'').replace(/^(처방처|거래처|해당\s*거래처)\s*[:：]\s*/,'');
+      last.clients.push(...splitTop(t,',').map(c=>({orig:c,clean:cleanClient(c)})));
+      continue;
+    }
+    if(last&&/^▶/.test(l)){last.clients=splitTop(l.replace(/^▶\s*/,''),',').map(c=>({orig:c,clean:cleanClient(c)}));continue}
+    // ▪ 형식의 하위 줄(- 내용 / - 해당 거래처: …)
+    if(last&&last.dot&&/^[-–]\s*/.test(l)){
+      const t=l.replace(/^[-–]\s*/,'');
+      const cm=t.match(/^(?:해당\s*)?거래처\s*[:：]\s*(.*)$/);
+      if(cm)last.clients=splitTop(cm[1],',').map(c=>({orig:c,clean:cleanClient(c)}));
+      else last.content=last.content?last.content+', '+t:t;
+      continue;
+    }
+    const it=l.match(/^([-–•·▪])\s*(.+)$/);
+    if(it&&!sec){sec={name:'안내',items:[]};cur.sections.push(sec)}
+    if(it){
+      const body=it[2];
+      const ci=body.search(/\s*[:：]\s/)>=0?body.search(/\s*[:：]\s/):body.search(/[:：]/);
+      let head=ci>=0?body.slice(0,ci):body,rest=ci>=0?body.slice(ci).replace(/^\s*[:：]/,'').trim():'';
+      let content=rest,clients=[];
+      const ar=(ci>=0?rest:body).lastIndexOf('▶');
+      if(ci<0&&ar>=0){head=body.slice(0,ar);rest=body.slice(ar);content=''}
+      const ar2=rest.lastIndexOf('▶');
+      if(ar2>=0){content=rest.slice(0,ar2).trim();clients=splitTop(rest.slice(ar2+1),',')}
+      let name=head.trim(),maker='';
+      const pm=name.match(/^(.*\S)\s*\(([^()]+)\)\s*$/);
+      if(pm){name=pm[1];maker=pm[2]}
+      const bm=name.match(/^\[([^\]]+)\]\s*(.+)$/);   // [제약사] 품목 형식
+      if(bm&&!maker){maker=bm[1];name=bm[2]}
+      last={name,maker,content,clients:clients.map(c=>({orig:c,clean:cleanClient(c)})),raw:l,dot:it[1]==='▪'&&ci<0&&ar<0};
+      sec.items.push(last);
+      continue;
+    }
+    // 그 밖의 줄: 항목 전이면 인사말, 항목 뒤면 마무리 문구로 그대로 사용
+    if(!cur.sections.length)cur.tail=(cur.tail?cur.tail+' ':'')+l;
+    else cur.footer=(cur.footer?cur.footer+' ':'')+l;
+    if(!cur.dm){const dm=l.match(/(\d{1,2})\s*\/\s*(\d{1,2})\s*기준/);if(dm){cur.dm=dm;cur.mmdd=dm[1].padStart(2,'0')+dm[2].padStart(2,'0')}}
+  }
+  const today=new Date();
+  for(const n of notices){
+    let base=null;
+    if(n.dm){
+      const mo=+n.dm[1],d=+n.dm[2];let y=today.getFullYear();
+      if(mo-(today.getMonth()+1)>6)y--;
+      base={y,m:mo,date:new Date(y,mo-1,d)};
+    }
+    n.base=base;
+    for(const s of n.sections)for(const it of s.items){
+      it.why=pastReason(it,s.name,base);
+      it.on=!it.why;
+    }
+  }
+  return notices.filter(n=>n.sections.length||n.unknown.length);
+}
+
+/* ---------- 캔버스 그리기 ---------- */
+const FF='"Noto Sans KR", sans-serif';
+const F=(w,sz)=>`${w} ${sz}px ${FF}`;
+const W=1200,S=2,PAD=44;
+const COLS=[0.28,0.38,0.34];
+const BOLD_RE=/품절|보유|재고|신규|금지|불가|중단|해제|인상|인하|수수료|회수|변경|정산|공급가|약가/;
+
+function runsOfSegment(seg,red){
+  // 괄호 밖은 강조, 괄호 안은 보통
+  const out=[];let d=0,buf='',inP=false;
+  const strong=BOLD_RE.test(seg.replace(/\([^)]*\)/g,''));
+  const flush=p=>{if(buf)out.push({t:buf,w:p||!strong?400:700,c:(!p&&strong&&red)?'#c62828':'#222'});buf=''};
+  for(const c of seg){
+    if(c==='('){if(d===0){flush(false)}d++;buf+=c;continue}
+    if(c===')'&&d>0){d--;buf+=c;if(d===0)flush(true);continue}
+    buf+=c;
+  }
+  flush(d>0);
+  return out;
+}
+function contentBlocks(text,red){
+  // "머리: a, b, c" 형태는 줄 나눔 목록으로
+  const top=splitTop(text,': ');
+  if(top.length>=2&&splitTop(top.slice(1).join(': '),', ').length>=2){
+    const items=splitTop(top.slice(1).join(': '),', ');
+    return [[{t:top[0]+':',w:700,c:'#222'}],...items.map(x=>[{t:'· ',w:400,c:'#222'},...runsOfSegment(x,false).map(r=>({...r,w:400}))])];
+  }
+  const segs=splitTop(text,', ');
+  const runs=[];
+  segs.forEach((sg,i)=>{if(i)runs.push({t:', ',w:400,c:'#222'});
+    splitTop(sg,' + ').forEach((p,j)=>{if(j)runs.push({t:' + ',w:400,c:'#222'});runs.push(...runsOfSegment(p,red&&/신규|금지|불가|중단/.test(p)))})});
+  return [runs];
+}
+// 줄바꿈: 쉼표·가운뎃점·→ 뒤, 괄호 앞을 "끊기 좋은 곳"으로 보고 덩어리째 옮김.
+// 덩어리가 한 줄보다 길 때만 띄어쓰기 → 글자 단위로 끊음. 마지막에 줄 길이를 고르게 맞춤.
+function wrap0(ctx,runs,size,maxW){
+  const toks=[];
+  for(const r of runs){for(const p of r.t.match(/\s+|[^\s]+/g)||[])toks.push({...r,t:p})}
+  const units=[];let u=[],depth=0;
+  for(const tk of toks){
+    const sp=/^\s+$/.test(tk.t);
+    if(!sp&&depth===0&&tk.t[0]==='('&&u.some(t=>!/^\s+$/.test(t.t))){units.push(u);u=[]}
+    u.push(tk);
+    if(!sp){for(const c of tk.t){if(c==='(')depth++;else if(c===')')depth=Math.max(0,depth-1)}
+      if(depth===0&&/[,·→]$/.test(tk.t)){units.push(u);u=[]}}
+  }
+  if(u.length)units.push(u);
+  const lines=[];let line=[],x=0,soft=0;
+  const push=()=>{while(line.length&&/^\s+$/.test(line[line.length-1].t))line.pop();if(line.length)lines.push({items:line});line=[];x=0};
+  const meas=tk=>{ctx.font=F(tk.w,size);return /^\s+$/.test(tk.t)?ctx.measureText(' ').width:ctx.measureText(tk.t).width};
+  const add=tk=>{const sp=/^\s+$/.test(tk.t);if(sp&&!line.length)return;const ww=meas(tk);line.push({...tk,t:sp?' ':tk.t,x,ww});x+=ww};
+  for(const un of units){
+    let tail=un.slice();while(tail.length&&/^\s+$/.test(tail[tail.length-1].t))tail.pop();
+    let uwt=0;for(const tk of tail)uwt+=meas(tk);
+    if(x+uwt<=maxW){for(const tk of un)add(tk);continue}
+    // 덩어리가 안 들어감: 새 줄에서 시작 (지금 줄이 비어 있지 않으면)
+    let uw2=0;{let st=false;for(const tk of tail){if(!st&&/^\s+$/.test(tk.t))continue;st=true;uw2+=meas(tk)}}
+    if(line.length&&uw2<=maxW){push();for(const tk of un)add(tk);continue}
+    // 덩어리 자체가 한 줄보다 김: 단어 단위, 그래도 길면 글자 단위
+    for(const tk of un){
+      if(/^\s+$/.test(tk.t)){add(tk);continue}
+      const ww=meas(tk);
+      if(x+ww<=maxW){add(tk);continue}
+      if(ww<=maxW){if(line.length)soft++;push();add(tk);continue}
+      ctx.font=F(tk.w,size);
+      for(const ch of tk.t){const cw=ctx.measureText(ch).width;if(x+cw>maxW){soft+=2;push()}line.push({...tk,t:ch,x,ww:cw});x+=cw}
+    }
+  }
+  push();
+  for(const l of lines){const t=l.items[l.items.length-1];l.w=t?t.x+t.ww:0}
+  lines.soft=soft; // 덩어리 중간에서 끊은 횟수 (적을수록 자연스러움)
+  return lines;
+}
+function wrap(ctx,runs,size,maxW){
+  const base=wrap0(ctx,runs,size,maxW);
+  if(base.length<2)return base;
+  // 줄 수가 늘지 않는 가장 좁은 폭을 찾아 줄 길이를 고르게
+  let lo=maxW*0.55,hi=maxW,best=base;
+  for(let i=0;i<8;i++){const mid=(lo+hi)/2;const r=wrap0(ctx,runs,size,mid);
+    if(r.length<=base.length&&r.soft<=base.soft){hi=mid;best=r}else lo=mid}
+  return best;
+}
+function drawLines(ctx,lines,size,lh,x,y,align,maxW){
+  lines.forEach((l,i)=>{
+    const ox=align==='center'?x+(maxW-l.w)/2:x;
+    for(const it of l.items){ctx.font=F(it.w,size);ctx.fillStyle=it.c;ctx.fillText(it.t,ox+it.x,y+i*lh+size*0.82+(lh-size)/2)}
+  });
+}
+function rr(ctx,x,y,w,h,r,top){
+  ctx.beginPath();
+  if(top){ctx.moveTo(x,y+h);ctx.lineTo(x,y+r);ctx.arcTo(x,y,x+r,y,r);ctx.lineTo(x+w-r,y);ctx.arcTo(x+w,y,x+w,y+r,r);ctx.lineTo(x+w,y+h);ctx.closePath()}
+  else ctx.roundRect(x,y,w,h,r);
+}
+const SOFT={'#c62828':'#d9645a','#e65100':'#e8914a','#1565c0':'#5b8fd1','#00838f':'#3fa3a0','#5d4037':'#8d6e63','#6a1b9a':'#8e6bbf','#546e7a':'#7b8a92'};
+const THEMES={
+  note:{name:'줄 노트',bg:['#ffffff','#ffffff'],paper:'#f5f5f5',frame:null,note:true,accent:'#3f88bd',accent2:'#64a9d6',gold:'#c59a3c',margin:150,secMap:SOFT,bellFill:'#cfe7f5',ink:'#2a2f36',pillBg:'#ffffff',pillInk:'#3f78a8',footBg:'#eaf3fa',footInk:'#35648c',sub:'#6b7078'},
+  memoMint:{name:'민트 메모지',bg:['#eef6f3','#eef6f3'],paper:'#cfeee2',frame:null,memo:true,accent:'#2b8a6e',accent2:'#45a98c',gold:'#c59a3c',margin:120,secMap:SOFT,ink:'#1f3a32',pillBg:'#ffffff',pillInk:'#2f6f5c',footBg:'#e9f8f2',footInk:'#2f5e50',sub:'#5f746d'},
+  memoPink:{name:'코랄 메모지',bg:['#fbf3ef','#fbf3ef'],paper:'#fbd8cf',frame:null,memo:true,accent:'#c9503f',accent2:'#e2796a',gold:'#c59a3c',margin:120,secMap:SOFT,ink:'#3a1f1a',pillBg:'#ffffff',pillInk:'#b3473a',footBg:'#fdeae5',footInk:'#9c3b2f',sub:'#7a5f58'},
+  memoSky:{name:'하늘 메모지',bg:['#f1f3f9','#f1f3f9'],paper:'#d8e4fa',frame:null,memo:true,accent:'#3c64b0',accent2:'#5b86d1',gold:'#c59a3c',margin:120,secMap:SOFT,ink:'#1e2a44',pillBg:'#ffffff',pillInk:'#3a5a9a',footBg:'#edf2fd',footInk:'#34507f',sub:'#5d6780'},
+
+  brand:{name:'회사색',bg:['#fbece6','#fdf6f2'],frame:null,accent:'#b3121f',accent2:'#d8312c',ink:'#2a1210',pillBg:'#f7ead0',pillInk:'#8a6516',footBg:'#fbe0d6',footInk:'#a3141e',sub:'#7a6058',margin:60,gold:'#c59a3c',gold2:'#e8c876'},
+  pastel:{name:'파스텔',bg:['#fbebe4','#fdf6f2'],frame:null,accent:'#c93a22',accent2:'#ef6a48',ink:'#25140e',pillBg:'#fbd8ca',pillInk:'#c0391f',footBg:'#fbdcd0',footInk:'#b3301b',sub:'#7a6058',margin:60},
+  board:{name:'게시판',bg:['#efebe7','#efebe7'],frame:'#7b4321',paper:'#fbfaf7',accent:'#6b3a1a',accent2:'#f07816',ink:'#141414',pillBg:'#fde4d0',pillInk:'#e2650c',footBg:'#fdf0e5',footInk:'#5a3418',sub:'#6d6d6d',margin:96}
+};
+let THEME='brand';
+try{const t=localStorage.getItem('notice-theme');if(THEMES[t])THEME=t}catch(e){}
+const tint=(hex,a)=>{const n=parseInt(hex.slice(1),16);return `rgba(${n>>16},${(n>>8)&255},${n&255},${a})`};
+
+// ---------- 줄 노트 디자인: 표 없이 노트 줄 위에 적은 모양 ----------
+const NG0=150,NG=56;   // 첫 줄 위치, 줄 간격(가로 줄과 글 줄이 같은 간격)
+function layoutNote(ctx,n,T){
+  const ops=[];const L=40,R=W-56;
+  const cl=L+90+40, cr=R-70, iw=cr-cl;           // 글 쓰는 영역 (분홍 세로줄 오른쪽)
+  let row=0;const Y=r=>NG0+r*NG+6;               // r번째 줄의 위쪽 y
+  const put=(lines,size,x,mw,align)=>{ops.push({k:'lines',lines,size,lh:NG,x,y:Y(row),align:align||'left',mw});row+=lines.length};
+  // 테이프 위에 협력사 이름
+  const who=n.recip||'';
+  if(who){ctx.font=F(800,34);const tw=Math.min(W-200,ctx.measureText(who).width+120);
+    ops.push({k:'tape',w:tw});
+    ops.push({k:'lines',lines:wrap(ctx,[{t:who,w:800,c:'#1f4f73'}],34,tw-60),size:34,lh:66,x:W/2-(tw-60)/2,y:25,align:'center',mw:tw-60});
+  }else ops.push({k:'tape',w:380});
+  // 제목(왼쪽) + 기준일(오른쪽, 펜으로 동그라미 친 느낌)
+  ops.push({k:'icon',x:cl+36,y:Y(0)+NG,r:36,c:'#9fcbea'});   // 제목 왼쪽 연한 파란 공지 아이콘
+  ops.push({k:'lines',lines:wrap(ctx,[{t:'제약사 공지 안내',w:900,c:T.ink}],60,iw-92),size:60,lh:NG*2,x:cl+92,y:Y(0),align:'left',mw:iw-92});
+  const dl=(n.dm?`${+n.dm[1]}/${+n.dm[2]} 기준`:'')+(n.pages>1?`${n.dm?' · ':''}${n.pages}-${n.page}`:'');
+  if(dl){ctx.font=F(700,28);const dw=ctx.measureText(dl).width;
+    ops.push({k:'lines',lines:wrap(ctx,[{t:dl,w:700,c:T.accent}],28,dw+4),size:28,lh:NG*2,x:cr-dw,y:Y(0),align:'left',mw:dw+4});
+    ops.push({k:'ring',x:cr-dw/2,y:Y(0)+NG+1,rx:dw/2+26,ry:30,c:tint(T.accent,.7)});}
+  // 섹션마다 포스트잇 한 장 (왼쪽·오른쪽 번갈아, 살짝 기울게)
+  let y=Y(3);const IN=30,P=38,nw=Math.round(iw*0.88);let k=0;
+  const mix=(hex,a)=>{const n=parseInt(hex.slice(1),16);const f=v=>Math.round(v*a+255*(1-a));return `rgb(${f(n>>16)},${f((n>>8)&255)},${f(n&255)})`};
+  const dark=(hex,a)=>{const n=parseInt(hex.slice(1),16);const f=v=>Math.round(v*a);return `rgb(${f(n>>16)},${f((n>>8)&255)},${f(n&255)})`};
+  for(const s of n.sections){
+    const items=s.items.filter(i=>i.on);if(!items.length)continue;
+    const base=secColor(s.name);const col=(T.secMap&&T.secMap[base])||base;
+    const x=k%2===0?cr-nw+30:cl-70, w=nw, inW=w-P*2;
+    const kids=[];let yy=y+P-4;
+    const hd=wrap(ctx,[{t:s.name,w:800,c:dark(col,.62)}],30,inW);
+    kids.push({k:'lines',lines:hd,size:30,lh:46,x:x+P,y:yy,align:'left',mw:inW});yy+=hd.length*46+10;
+    kids.push({k:'rect',x:x+P,y:yy,w:inW,h:2.5,c:tint(dark(col,.6).replace(/rgb\((\d+),(\d+),(\d+)\)/,(m,r,g,b)=>'#'+[r,g,b].map(v=>(+v).toString(16).padStart(2,'0')).join('')),.35)});yy+=18;
+    items.forEach((it,i)=>{
+      if(i>0){kids.push({k:'rect',x:x+P,y:yy+4,w:inW,h:1.5,c:'rgba(0,0,0,.10)'});yy+=18}
+      const nm=wrap(ctx,[{t:it.name,w:700,c:T.ink},...(it.maker?[{t:' ('+it.maker+')',w:400,c:T.sub}]:[])],26,inW-IN);
+      kids.push({k:'rect',x:x+P+3,y:yy+14,w:12,h:12,c:dark(col,.8),r:3});
+      kids.push({k:'lines',lines:nm,size:26,lh:40,x:x+P+IN,y:yy,align:'left',mw:inW-IN});yy+=nm.length*40;
+      const cl2=contentBlocks(it.content,base==='#c62828').flatMap(b=>wrap(ctx,b,24,inW-IN));
+      kids.push({k:'lines',lines:cl2,size:24,lh:37,x:x+P+IN,y:yy,align:'left',mw:inW-IN});yy+=cl2.length*37;
+      const cs=it.clients.map(c=>c.clean);
+      if(cs.length){const kl=wrap(ctx,[{t:'→ '+cs.join(', '),w:500,c:'#35546e'}],23,inW-IN);
+        kids.push({k:'lines',lines:kl,size:23,lh:35,x:x+P+IN,y:yy,align:'left',mw:inW-IN});yy+=kl.length*35;}
+    });
+    const h=yy-y+P-6;
+    ops.push({k:'sticky',x,y,w,h,rot:(k%2===0?1:-1)*0.016,fill:mix(col,.26),seed:k+3,kids});
+    y+=h+46;k++;
+  }
+  row=Math.ceil((y-NG0-6)/NG)+0;
+  const ft=n.footer||'입고 일정은 제약사 사정에 따라 변동될 수 있습니다. 확인 부탁드립니다. 감사합니다.';
+  put(wrap(ctx,[{t:ft,w:500,c:T.footInk}],24,iw),24,cl,iw);
+  row++;
+  // 회사 이름 + 양옆 금색 띠
+  const coT=n.company.replace(/^\(주\)|^㈜/,'');
+  const co=wrap(ctx,[{t:coT,w:900,c:T.accent}],36,iw);
+  const cy=Y(row);ops.push({k:'lines',lines:co,size:36,lh:NG,x:cl,y:cy,align:'center',mw:iw});
+  if(co.length===1){const half=co[0].w/2+26,mid=cl+iw/2,ly=cy+NG/2+1;
+    ops.push({k:'rect',x:mid-half-130,y:ly,w:130,h:3,c:T.gold,r:2});ops.push({k:'rect',x:mid+half,y:ly,w:130,h:3,c:T.gold,r:2});
+    ops.push({k:'dot',x:mid-half-140,y:ly+1.5,r:5,c:T.gold});ops.push({k:'dot',x:mid+half+140,y:ly+1.5,r:5,c:T.gold});}
+  row+=co.length+1;
+  return {ops,h:Y(row)+40};
+}
+function layout(ctx,n){
+  const T=THEMES[THEME];
+  if(T.note)return layoutNote(ctx,n,T);const ops=[];const M=T.margin;const iw=W-M*2;
+  let y=T.frame?120:56;
+  const who=n.recip||'';
+  if(T.memo||T.note){
+    y=T.note?130:70;
+    if(who){ // 회사색 배지(빨강 + 금색 테두리)는 그대로
+      ctx.font=F(900,40);const pw=Math.min(iw,ctx.measureText(who).width+96);
+      ops.push({k:'pill',x:(W-pw)/2,y,w:pw,h:82,c:T.accent,c2:T.accent2,stroke:T.gold});
+      ops.push({k:'lines',lines:wrap(ctx,[{t:who,w:900,c:'#fff'}],40,pw-40),size:40,lh:82,x:(W-pw)/2+20,y,align:'center',mw:pw-40});
+      y+=82+24;}
+    ops.push({k:'bell',x:W/2,y:y+52,s:1.35,fill:T.bellFill});y+=120+26;
+  }else if(THEME!=='board'){
+    if(who){
+      ctx.font=F(900,40);const pw=Math.min(iw,ctx.measureText(who).width+96);
+      ops.push({k:'pill',x:(W-pw)/2,y,w:pw,h:82,c:T.accent,c2:T.accent2,stroke:T.gold});
+      ops.push({k:'lines',lines:wrap(ctx,[{t:who,w:900,c:'#fff'}],40,pw-40),size:40,lh:82,x:(W-pw)/2+20,y,align:'center',mw:pw-40});
+      y+=82+34;
+    }
+    ops.push({k:'icon',x:W/2,y:y+60,r:60,c:T.accent2,ring:T.gold});y+=120+30;
+  }else{
+    ops.push({k:'icon',x:W/2,y:y+56,r:56,c:T.accent2});y+=112+22;
+    if(who){
+      const l=wrap(ctx,[{t:who,w:900,c:T.accent}],46,iw);
+      ops.push({k:'lines',lines:l,size:46,lh:60,x:M,y,align:'center',mw:iw});y+=l.length*60+6;
+      ops.push({k:'rect',x:W/2-110,y,w:220,h:5,c:tint(T.accent,.55),r:3});y+=26;
+    }
+  }
+  const tl=wrap(ctx,[{t:'제약사 공지 안내',w:900,c:T.ink}],THEME!=='board'?88:96,iw);
+  const tsz=THEME!=='board'?88:96;
+  ops.push({k:'lines',lines:tl,size:tsz,lh:tsz*1.15,x:M,y,align:'center',mw:iw});y+=tl.length*tsz*1.15+24;
+  const dlabel=(n.dm?`${+n.dm[1]}/${+n.dm[2]} 기준`:'')+(n.pages>1?`${n.dm?' · ':''}${n.pages}-${n.page}`:'');
+  if(dlabel){
+    ctx.font=F(500,32);const pw=Math.max(380,ctx.measureText(dlabel).width+120);
+    ops.push({k:'pill',x:(W-pw)/2,y,w:pw,h:64,c:T.pillBg,stroke:T.gold?tint(T.gold,.6):null});
+    ops.push({k:'lines',lines:wrap(ctx,[{t:dlabel,w:500,c:T.pillInk}],32,pw),size:32,lh:64,x:(W-pw)/2,y,align:'center',mw:pw});
+    y+=64;
+  }
+  y+=46;
+  const cw=[0.27,0.40,0.33].map(c=>Math.round(iw*c));cw[2]=iw-cw[0]-cw[1];
+  const cx=[M,M+cw[0],M+cw[0]+cw[1]];
+  const CP=22,SZ=24,LH=36,R=26;
+  for(const s of n.sections){
+    const items=s.items.filter(i=>i.on);if(!items.length)continue;
+    const base=secColor(s.name);const col=(T.secMap&&T.secMap[base])||base;const top=y;
+    const pm=s.name.match(/^(.*?)\s*(\(.*\))\s*$/);
+    const head=pm?[{t:pm[1]+' ',w:800,c:'#fff'},{t:pm[2],w:500,c:'#fff',sz:25}]:[{t:s.name,w:800,c:'#fff'}];
+    const body=[];
+    body.push({k:'rect',x:M,y:y+76,w:iw,h:56,c:tint(col,.13)});
+    ['품목명(제약사)','내용','거래처'].forEach((h,i)=>body.push({k:'lines',lines:wrap(ctx,[{t:h,w:700,c:T.ink}],22,cw[i]),size:22,lh:56,x:cx[i],y:y+76,align:'center',mw:cw[i]}));
+    let ry=y+76+56;
+    items.forEach((it,ri)=>{
+      const nm=wrap(ctx,[{t:it.name,w:700,c:T.ink}],26,cw[0]-CP*2);
+      const mk=it.maker?wrap(ctx,[{t:'('+it.maker+')',w:400,c:T.sub}],20,cw[0]-CP*2):[];
+      const cl=contentBlocks(it.content,base==='#c62828').flatMap(b=>wrap(ctx,b,SZ,cw[1]-CP*2));
+      const kl=clientLines(ctx,it.clients.map(c=>c.clean),SZ-1,cw[2]-CP*2);
+      const h0=nm.length*38+mk.length*30,h1=cl.length*LH,h2=kl.length*(LH-1);
+      const h=Math.max(h0,h1,h2)+CP*2+8;
+      body.push({k:'rect',x:M,y:ry,w:cw[0],h,c:tint(col,.05)});
+      body.push({k:'rect',x:M,y:ry,w:iw,h:1.5,c:tint(col,.22)});
+      body.push({k:'lines',lines:nm,size:26,lh:38,x:cx[0]+CP,y:ry+(h-h0)/2,align:'center',mw:cw[0]-CP*2});
+      body.push({k:'lines',lines:mk,size:20,lh:30,x:cx[0]+CP,y:ry+(h-h0)/2+nm.length*38,align:'center',mw:cw[0]-CP*2});
+      body.push({k:'lines',lines:cl,size:SZ,lh:LH,x:cx[1]+CP,y:ry+(h-h1)/2,align:cl.length>2?'left':'center',mw:cw[1]-CP*2});
+      body.push({k:'lines',lines:kl,size:SZ-1,lh:LH-1,x:cx[2]+CP,y:ry+(h-h2)/2,align:'center',mw:cw[2]-CP*2});
+      ry+=h;
+    });
+    const ch=ry-top;
+    ops.push({k:'card',x:M,y:top,w:iw,h:ch,r:R,c:'#fff',stroke:tint(col,.55),shadow:true});
+    ops.push({k:'clip',x:M,y:top,w:iw,h:ch,r:R});
+    ops.push({k:'rect',x:M,y:top,w:iw,h:76,c:col});
+    ops.push({k:'runsC',runs:head,x:W/2,y:top+38,size:34});
+    ops.push(...body);
+    [cx[1],cx[2]].forEach(x=>ops.push({k:'rect',x,y:top+76,w:1.5,h:ch-76,c:tint(col,.22)}));
+    ops.push({k:'unclip'});
+    ops.push({k:'cardStroke',x:M,y:top,w:iw,h:ch,r:R,c:tint(col,.55)});
+    y=ry+40;
+  }
+  const ft=n.footer||'입고 일정은 제약사 사정에 따라 변동될 수 있습니다. 확인 부탁드립니다. 감사합니다.';
+  const fl=wrap(ctx,[{t:ft,w:700,c:T.footInk}],26,iw-80);
+  const fh=fl.length*40+52;
+  ops.push({k:'card',x:M,y,w:iw,h:fh,r:28,c:T.footBg});
+  ops.push({k:'lines',lines:fl,size:26,lh:40,x:M+40,y:y+26,align:'center',mw:iw-80});
+  y+=fh+44;
+  const coT=n.company.replace(/^\(주\)|^㈜/,'');
+  const co=wrap(ctx,[{t:coT,w:900,c:THEME==='pastel'?T.ink:T.accent}],38,iw);
+  ops.push({k:'lines',lines:co,size:38,lh:50,x:M,y,align:'center',mw:iw});
+  if(T.gold&&co.length===1){const half=co[0].w/2+28;
+    ops.push({k:'rect',x:W/2-half-150,y:y+24,w:150,h:3,c:T.gold,r:2});ops.push({k:'rect',x:W/2+half,y:y+24,w:150,h:3,c:T.gold,r:2});
+    ops.push({k:'dot',x:W/2-half-160,y:y+25.5,r:5,c:T.gold});ops.push({k:'dot',x:W/2+half+160,y:y+25.5,r:5,c:T.gold});}
+  y+=50;
+  y+=T.frame?100:T.memo?110:T.note?120:56;
+  return {ops,h:y};
+}
+// 거래처는 한 줄에 하나씩, 길면 괄호 앞에서 줄바꿈
+function clientLines(ctx,list,size,maxW){
+  const out=[];ctx.font=F(400,size);
+  for(const c of list){
+    const run=t=>({t,w:400,c:'#2b2b2b'});
+    if(ctx.measureText(c).width<=maxW){out.push(...wrap(ctx,[run(c)],size,maxW));continue}
+    const i=c.indexOf('(');
+    if(i>0){out.push(...wrap(ctx,[run(c.slice(0,i))],size,maxW),...wrap(ctx,[run(c.slice(i))],size,maxW))}
+    else out.push(...wrap(ctx,[run(c)],size,maxW));
+  }
+  return out;
+}
+function drawIcon(ctx,cx,cy,r,c){
+  ctx.save();
+  ctx.shadowColor='rgba(120,40,10,.25)';ctx.shadowBlur=18;ctx.shadowOffsetY=6;
+  const g=ctx.createLinearGradient(cx,cy-r,cx,cy+r);g.addColorStop(0,c);g.addColorStop(1,THEME==='brand'?'#a50f1c':THEME==='note'?'#74aedb':'#d94e1f');
+  ctx.fillStyle=g;ctx.beginPath();ctx.arc(cx,cy,r,0,Math.PI*2);ctx.fill();ctx.restore();
+  // 메가폰
+  const s=r/60;ctx.save();ctx.translate(cx-4*s,cy);ctx.fillStyle='#fff';
+  ctx.beginPath();ctx.roundRect(-30*s,-10*s,14*s,20*s,3*s);ctx.fill();
+  ctx.beginPath();ctx.moveTo(-18*s,-11*s);ctx.lineTo(22*s,-30*s);ctx.quadraticCurveTo(30*s,0,22*s,30*s);ctx.lineTo(-18*s,11*s);ctx.closePath();ctx.fill();
+  ctx.fillStyle=c;ctx.beginPath();ctx.ellipse(23*s,0,6*s,20*s,0,0,Math.PI*2);ctx.fill();
+  ctx.fillStyle='#fff';ctx.beginPath();ctx.roundRect(-14*s,10*s,9*s,18*s,3*s);ctx.fill();
+  ctx.restore();
+}
+function render(n){
+  const T=THEMES[THEME];
+  const c=document.createElement('canvas');
+  const {ops,h}=layout(c.getContext('2d'),n);
+  c.width=W*S;c.height=Math.ceil(h*S);
+  const ctx=c.getContext('2d');ctx.scale(S,S);
+  const bg=ctx.createLinearGradient(0,0,0,h);bg.addColorStop(0,T.bg[0]);bg.addColorStop(1,T.bg[1]);
+  ctx.fillStyle=bg;ctx.fillRect(0,0,W,h);
+  if(T.memo)drawMemoPaper(ctx,h,T.paper,T.bg[0]);
+  if(T.note)drawNotePaper(ctx,h,T.paper);
+  if(T.frame){
+    ctx.save();ctx.shadowColor='rgba(0,0,0,.28)';ctx.shadowBlur=26;ctx.shadowOffsetY=10;
+    const fg=ctx.createLinearGradient(0,0,W,h);fg.addColorStop(0,'#8d5129');fg.addColorStop(1,'#6a3717');
+    ctx.fillStyle=fg;ctx.beginPath();ctx.roundRect(24,40,W-48,h-64,44);ctx.fill();ctx.restore();
+    ctx.fillStyle=T.paper;ctx.beginPath();ctx.roundRect(52,68,W-104,h-120,30);ctx.fill();
+    for(const rx of [W*0.2,W*0.8]){
+      ctx.fillStyle='#4a4a4a';ctx.beginPath();ctx.roundRect(rx-6,16,12,74,6);ctx.fill();
+      ctx.strokeStyle='#3c3c3c';ctx.lineWidth=7;ctx.beginPath();ctx.arc(rx,90,13,0,Math.PI*2);ctx.stroke();
+    }
+  }
+  for(const o of ops){
+    if(o.k==='rect'){ctx.fillStyle=o.c;if(o.r){ctx.beginPath();ctx.roundRect(o.x,o.y,o.w,o.h,o.r);ctx.fill()}else ctx.fillRect(o.x,o.y,o.w,o.h)}
+    else if(o.k==='pill'){let f=o.c;if(o.c2){f=ctx.createLinearGradient(o.x,o.y,o.x,o.y+o.h);f.addColorStop(0,o.c2);f.addColorStop(1,o.c)}
+      ctx.save();if(o.c2){ctx.shadowColor='rgba(150,40,20,.3)';ctx.shadowBlur=14;ctx.shadowOffsetY=5}
+      ctx.fillStyle=f;ctx.beginPath();ctx.roundRect(o.x,o.y,o.w,o.h,o.h/2);ctx.fill();ctx.restore();
+      if(o.stroke){ctx.strokeStyle=o.stroke;ctx.lineWidth=3;ctx.beginPath();ctx.roundRect(o.x+1.5,o.y+1.5,o.w-3,o.h-3,o.h/2);ctx.stroke()}}
+    else if(o.k==='card'){ctx.save();if(o.shadow){ctx.shadowColor='rgba(90,40,20,.10)';ctx.shadowBlur=22;ctx.shadowOffsetY=6}
+      ctx.fillStyle=o.c;ctx.beginPath();ctx.roundRect(o.x,o.y,o.w,o.h,o.r);ctx.fill();ctx.restore()}
+    else if(o.k==='cardStroke'){ctx.strokeStyle=o.c;ctx.lineWidth=2;ctx.beginPath();ctx.roundRect(o.x,o.y,o.w,o.h,o.r);ctx.stroke()}
+    else if(o.k==='clip'){ctx.save();ctx.beginPath();ctx.roundRect(o.x,o.y,o.w,o.h,o.r);ctx.clip()}
+    else if(o.k==='unclip')ctx.restore();
+    else if(o.k==='icon'){drawIcon(ctx,o.x,o.y,o.r,o.c);if(o.ring){ctx.strokeStyle=o.ring;ctx.lineWidth=5;ctx.beginPath();ctx.arc(o.x,o.y,o.r+9,0,Math.PI*2);ctx.stroke()}}
+    else if(o.k==='tape')drawTape(ctx,o.w);
+    else if(o.k==='sticky')drawSticky(ctx,o);
+    else if(o.k==='ring'){ctx.strokeStyle=o.c;ctx.lineWidth=3;ctx.beginPath();ctx.ellipse(o.x,o.y,o.rx,o.ry,-0.04,0,Math.PI*2);ctx.stroke()}
+    else if(o.k==='bell')drawBell(ctx,o.x,o.y,o.s,o.fill);
+    else if(o.k==='dot'){ctx.fillStyle=o.c;ctx.beginPath();ctx.arc(o.x,o.y,o.r,0,Math.PI*2);ctx.fill()}
+    else if(o.k==='lines')drawLines(ctx,o.lines,o.size,o.lh,o.x,o.y,o.align,o.mw);
+    else if(o.k==='runsC'){let tw=0;for(const r of o.runs){ctx.font=F(r.w,r.sz||o.size);tw+=ctx.measureText(r.t).width}
+      let x=o.x-tw/2;for(const r of o.runs){const sz=r.sz||o.size;ctx.font=F(r.w,sz);ctx.fillStyle=r.c;ctx.fillText(r.t,x,o.y+sz*0.36);x+=ctx.measureText(r.t).width}}
+  }
+  if(T.memo)drawBottle(ctx,W-150,h-120,1.2);
+  return c;
+}
+// ---------- 노란 메모지 디자인 그림들 ----------
+// 찢어진 가장자리: 가장자리를 따라 점을 찍고 조금씩 흔들어 울퉁불퉁하게
+function drawMemoPaper(ctx,h,color,hole){
+  let seed=7;const rnd=()=>{seed=(seed*16807)%2147483647;return seed/2147483647};
+  const L=22,R=W-22,Tp=22,B=h-22,step=12,j=()=>(rnd()-0.5)*9;
+  ctx.save();ctx.shadowColor='rgba(120,90,20,.18)';ctx.shadowBlur=14;ctx.shadowOffsetY=4;
+  ctx.fillStyle=color;ctx.beginPath();ctx.moveTo(L,Tp);
+  for(let x=L;x<=R;x+=step)ctx.lineTo(x,Tp+j());
+  for(let y=Tp;y<=B;y+=step)ctx.lineTo(R+j(),y);
+  for(let x=R;x>=L;x-=step)ctx.lineTo(x,B+j());
+  for(let y=B;y>=Tp;y-=step)ctx.lineTo(L+j(),y);
+  ctx.closePath();ctx.fill();ctx.restore();
+  // 왼쪽 스프링 구멍: 동그라미 + 왼쪽 끝까지 이어진 틈 (배경색으로 뚫기)
+  ctx.fillStyle=hole||'#ffffff';
+  const n=Math.max(3,Math.round((h-200)/300));
+  for(let i=0;i<n;i++){
+    const cy=150+i*(h-300)/Math.max(1,n-1);
+    ctx.beginPath();ctx.arc(80,cy,30,0,Math.PI*2);ctx.fill();
+    ctx.fillRect(0,cy-13,80,26);
+  }
+}
+// 줄 노트: 뒤에 한 장 더 깔린 종이 + 가로 줄 + 왼쪽 분홍 세로줄
+function drawNotePaper(ctx,h,color){
+  const L=40,Tp=60,R=W-56,B=h-40;
+  ctx.fillStyle='#e9e9e9';ctx.fillRect(L+16,Tp+14,R-L,B-Tp);          // 뒤 종이
+  ctx.save();ctx.shadowColor='rgba(0,0,0,.08)';ctx.shadowBlur=10;
+  ctx.fillStyle=color;ctx.fillRect(L,Tp,R-L,B-Tp);ctx.restore();      // 앞 종이
+  ctx.fillStyle='#dcdcdc';
+  for(let y=NG0+NG;y<B-30;y+=NG)ctx.fillRect(L+42,y,R-L-84,3);       // 가로 줄 (글 줄 간격과 같게)
+  ctx.fillStyle='#ec9aab';ctx.fillRect(L+90,Tp+20,4,B-Tp-40);          // 분홍 세로줄
+}
+// 포스트잇: 연한 색 종이 + 손으로 그린 듯한 테두리, 살짝 기울여서
+function drawSticky(ctx,o){
+  let seed=o.seed*977;const rnd=()=>{seed=(seed*16807)%2147483647;return seed/2147483647};
+  const j=()=>(rnd()-0.5)*3;
+  ctx.save();ctx.translate(o.x+o.w/2,o.y+o.h/2);ctx.rotate(o.rot);ctx.translate(-o.x-o.w/2,-o.y-o.h/2);
+  const path=()=>{ctx.beginPath();const st=18;ctx.moveTo(o.x,o.y);
+    for(let x=o.x;x<=o.x+o.w;x+=st)ctx.lineTo(x,o.y+j());
+    for(let y=o.y;y<=o.y+o.h;y+=st)ctx.lineTo(o.x+o.w+j(),y);
+    for(let x=o.x+o.w;x>=o.x;x-=st)ctx.lineTo(x,o.y+o.h+j());
+    for(let y=o.y+o.h;y>=o.y;y-=st)ctx.lineTo(o.x+j(),y);ctx.closePath()};
+  ctx.save();ctx.shadowColor='rgba(0,0,0,.16)';ctx.shadowBlur=16;ctx.shadowOffsetY=6;
+  ctx.fillStyle=o.fill;path();ctx.fill();ctx.restore();
+  ctx.strokeStyle='#5b5252';ctx.lineWidth=3;ctx.lineJoin='round';path();ctx.stroke();
+  for(const c of o.kids){
+    if(c.k==='lines')drawLines(ctx,c.lines,c.size,c.lh,c.x,c.y,c.align,c.mw);
+    else if(c.k==='rect'){ctx.fillStyle=c.c;if(c.r){ctx.beginPath();ctx.roundRect(c.x,c.y,c.w,c.h,c.r);ctx.fill()}else ctx.fillRect(c.x,c.y,c.w,c.h)}
+  }
+  ctx.restore();
+}
+// 위쪽 파란 마스킹테이프 (살짝 기울게)
+function drawTape(ctx,w){
+  ctx.save();ctx.translate(W/2,58);ctx.rotate(-0.025);
+  ctx.fillStyle='rgba(120,186,222,.92)';ctx.fillRect(-w/2,-34,w,66);
+  ctx.restore();
+}
+// 종 아이콘 (노란 종 + 진한 테두리)
+function drawBell(ctx,cx,cy,s,fill){
+  ctx.save();ctx.translate(cx,cy);ctx.scale(s,s);
+  ctx.lineWidth=3.2;ctx.strokeStyle='#2b2210';ctx.lineJoin='round';
+  ctx.fillStyle=fill||'#fde77d';
+  ctx.beginPath();ctx.arc(0,-30,5,0,Math.PI*2);ctx.stroke();          // 꼭지 고리
+  ctx.beginPath();ctx.moveTo(-24,18);ctx.lineTo(-24,-4);
+  ctx.bezierCurveTo(-24,-22,-12,-26,0,-26);ctx.bezierCurveTo(12,-26,24,-22,24,-4);
+  ctx.lineTo(24,18);ctx.closePath();ctx.fill();ctx.stroke();          // 종 몸통
+  ctx.beginPath();ctx.roundRect(-30,18,60,8,2);ctx.fill();ctx.stroke(); // 아래 테
+  ctx.beginPath();ctx.arc(0,32,6,0,Math.PI);ctx.stroke();             // 추
+  ctx.restore();
+}
+// 약병 + 알약 그림 (오른쪽 아래)
+function drawBottle(ctx,cx,cy,s){
+  ctx.save();ctx.translate(cx,cy);ctx.scale(s,s);
+  const line='#e8837a';ctx.lineWidth=2.4;ctx.strokeStyle=line;
+  ctx.fillStyle='#f6d3cf';ctx.beginPath();ctx.roundRect(-30,-62,60,16,3);ctx.fill();ctx.stroke();   // 뚜껑
+  ctx.beginPath();for(let x=-24;x<=24;x+=5){ctx.moveTo(x,-60);ctx.lineTo(x,-48)}ctx.stroke();
+  ctx.fillStyle='#f3e4e2';ctx.beginPath();ctx.roundRect(-36,-46,72,94,12);ctx.fill();ctx.stroke(); // 병
+  ctx.fillStyle='#fff3e6';ctx.beginPath();ctx.roundRect(-27,-28,54,46,4);ctx.fill();ctx.stroke(); // 라벨
+  ctx.beginPath();[-16,-6,4].forEach(y=>{ctx.moveTo(-18,y);ctx.lineTo(18,y)});ctx.stroke();
+  ctx.fillStyle='#fde0c8';ctx.beginPath();ctx.arc(46,8,16,0,Math.PI*2);ctx.fill();ctx.stroke();   // 동그란 알약
+  ctx.beginPath();ctx.moveTo(36,18);ctx.lineTo(56,-2);ctx.stroke();
+  ctx.fillStyle='#a8dcea';ctx.beginPath();ctx.roundRect(4,40,44,15,7.5);ctx.fill();ctx.stroke();  // 캡슐
+  ctx.fillStyle='#f7b9c4';ctx.beginPath();ctx.roundRect(4,40,22,15,[7.5,0,0,7.5]);ctx.fill();ctx.stroke();
+  ctx.restore();
+}
+
+/* ---------- 정리된 텍스트 ---------- */
+function cleanText(n){
+  const out=[`[${n.company}] ${n.recip?(n.pre||'')+n.recip+' 담당자님'+(/^[,께은는]/.test(n.tail)?'':' '):''}${n.tail}`];
+  for(const s of n.sections){
+    const its=s.items.filter(i=>i.on);if(!its.length)continue;
+    out.push('■ '+s.name);
+    for(const i of its)out.push(`- ${i.name}${i.maker?'('+i.maker+')':''}: ${i.content}${i.clients.length?' ▶ '+i.clients.map(c=>c.clean).join(', '):''}`);
+  }
+  out.push(n.footer||'입고 일정은 제약사 사정에 따라 변동될 수 있습니다. 확인 부탁드립니다. 감사합니다.');
+  return out.join('\n');
+}
+const fname=(n,p,k)=>{
+  const r=(n.recip||'공지').replace(/\(주\)|㈜|주식회사/g,'').replace(/[()\s\\/:*?"<>|]/g,'');
+  return `제약사공지_${n.mmdd||'0000'}_에스디메디컬_${r}_표${k>1?'_'+p:''}.png`;
+};
+const hasItems=n=>n.sections.some(s=>s.items.some(i=>i.on));
+
+/* ---------- 여러 장으로 나누기 ---------- */
+const MAXH=2600;   // 한 장 최대 높이(px, 2배 저장 전). 넘으면 여러 장으로 나눔
+let SPLIT='auto';
+try{const v=localStorage.getItem('notice-split');if(v==='off')SPLIT='off'}catch(e){}
+const MCTX=document.createElement('canvas').getContext('2d');
+function splitPages(n){
+  const all=[];
+  n.sections.forEach((s,si)=>s.items.forEach(it=>{if(it.on)all.push([si,it])}));
+  const mk=(list,p,k)=>({...n,page:p,pages:k,sections:n.sections.map((s,si)=>({...s,items:list.filter(x=>x[0]===si).map(x=>x[1])})).filter(s=>s.items.length)});
+  const H=list=>layout(MCTX,mk(list,1,2)).h;
+  if(SPLIT==='off'||H(all)<=MAXH)return [mk(all,1,1)];
+  for(let k=2;k<=20;k++){
+    // 품목 순서를 지키면서 높이가 비슷하게 k장으로 나눈다
+    const hs=all.map(x=>H([x]));const base=H([]);
+    const total=hs.reduce((a,b)=>a+b-base,0),target=total/k;
+    const chunks=[];let cur=[],acc=0;
+    all.forEach((x,i)=>{const d=hs[i]-base;
+      if(cur.length&&acc+d/2>target&&chunks.length<k-1){chunks.push(cur);cur=[];acc=0}
+      cur.push(x);acc+=d});
+    if(cur.length)chunks.push(cur);
+    if(chunks.every(c=>H(c)<=MAXH)||chunks.every(c=>c.length===1))return chunks.map((c,i)=>mk(c,i+1,chunks.length));
+  }
+  return [mk(all,1,1)];
+}
+
+/* ---------- 화면 ---------- */
+let NOTICES=[],DL=null;
+const canvases=new Map();
+async function ensureFonts(text){
+  try{await Promise.all([400,500,700,800,900].map(w=>document.fonts.load(F(w,24),text)))}catch(e){}
+}
+function allText(n){return JSON.stringify(n)+'ⓘ▶■·품목명제약사내용거래처담당자님공지안내기준'}
+
+function cardHTML(n,idx){
+  const total=n.sections.reduce((a,s)=>a+s.items.length,0);
+  const off=n.sections.reduce((a,s)=>a+s.items.filter(i=>!i.on).length,0);
+  const fixed=n.sections.flatMap(s=>s.items.flatMap(i=>i.clients.filter(c=>c.orig!==c.clean)));
+  let h=`<div class="card" data-i="${idx}"><div><h2>${esc(n.recip||'수신처 없음')}</h2>
+  <div class="meta">${esc(n.mmdd?n.mmdd.slice(0,2).replace(/^0/,'')+'/'+n.mmdd.slice(2).replace(/^0/,'')+' 기준':'기준일 없음')} · 항목 ${total}개${off?` · <b>${off}개 제외</b>`:''}</div><div class="items">`;
+  n.sections.forEach((s,si)=>{
+    h+=`<div class="sec"><i style="background:${secColor(s.name)}"></i>${esc(s.name)}</div>`;
+    s.items.forEach((it,ii)=>{
+      h+=`<label class="it${it.on?'':' off'}"><input type="checkbox" data-s="${si}" data-t="${ii}"${it.on?' checked':''}><span>${esc(it.name)}${it.maker?' ('+esc(it.maker)+')':''}: ${esc(it.content)}${it.why?`<span class="why">${esc(it.why)}</span>`:''}</span></label>`;
+    });
+  });
+  h+=`</div>`;
+  if(fixed.length)h+=`<div class="note">알파벳 표기 정리: ${[...new Set(fixed.map(c=>c.orig+' → '+c.clean))].map(esc).join(', ')}</div>`;
+  if(n.unknown.length)h+=`<div class="note">인식하지 못한 줄(이미지에 안 들어감): ${n.unknown.map(esc).join(' / ')}</div>`;
+  if(!n.dm)h+=`<div class="note">"12/4 기준" 같은 기준일을 찾지 못해 지난 입고 예정 항목을 자동으로 빼지 않았어요.</div>`;
+  h+=`</div><div><div class="prev" id="pv${idx}"></div><div class="btns">
+    <button data-act="png">PNG 저장</button><button data-act="copyimg">이미지 복사</button><button data-act="copytxt">정리된 문구 복사</button></div></div></div>`;
+  return h;
+}
+async function paint(idx){
+  const n=NOTICES[idx];const pv=$('#pv'+idx);
+  if(!hasItems(n)){pv.innerHTML='<div class="empty">보낼 항목이 없어 이미지를 만들지 않았습니다.</div>';canvases.delete(idx);updBar();return}
+  await ensureFonts(allText(n));
+  const pages=splitPages(n);
+  const cs=pages.map(render);canvases.set(idx,cs);
+  pv.replaceChildren(...cs.map((c,i)=>{
+    const wrapEl=document.createElement('div');wrapEl.className='pg';
+    const img=new Image();img.alt=fname(n,i+1,cs.length);img.src=c.toDataURL('image/png');
+    wrapEl.append(img);
+    if(cs.length>1){const b=document.createElement('div');b.className='pgbtns';
+      b.innerHTML=`<span>${cs.length}-${i+1}</span><button data-act="png1" data-p="${i}">이 장 저장</button><button data-act="copy1" data-p="${i}">이 장 복사</button>`;wrapEl.append(b)}
+    return wrapEl;
+  }));updBar();
+}
+function updBar(){
+  const k=[...canvases.values()].reduce((a,c)=>a+c.length,0),e=NOTICES.filter(n=>!hasItems(n)).length;
+  $('#bar').classList.toggle('on',NOTICES.length>0);
+  $('#barinfo').textContent=`수신처 ${NOTICES.length}곳 · 이미지 ${k}장${e?` · 보낼 내용 없음 ${e}곳`:''}`;
+  $('#zip').disabled=!k;
+}
+async function build(){
+  const raw=$('#src').value;
+  try{localStorage.setItem('notice-src',raw)}catch(e){}
+  NOTICES=parseAll(raw);canvases.clear();
+  const box=$('#cards');
+  if(!NOTICES.length){box.innerHTML='<div class="panel empty">공지를 찾지 못했어요. "[(주)에스디메디컬] OOO 담당자님, …" 줄로 시작하는지 확인해 주세요.</div>';updBar();$('#stat').textContent='';return}
+  box.innerHTML=NOTICES.map(cardHTML).join('');
+  $('#stat').textContent=`${NOTICES.length}곳 인식`;
+  await ensureFonts(raw+'ⓘ▶■·품목명제약사내용거래처담당자님');
+  for(let i=0;i<NOTICES.length;i++)await paint(i);
+  const empty=NOTICES.filter(n=>!hasItems(n)).map(n=>n.recip);
+  if(empty.length)toast(`보낼 내용이 없는 곳: ${empty.join(', ')}`);
+}
+const toBlob=c=>new Promise(r=>c.toBlob(r,'image/png'));
+async function save(filename,data){
+  if(!DL){ // 내 컴퓨터에서 파일로 열었을 때: 브라우저 다운로드로 저장
+    const url=URL.createObjectURL(data instanceof Blob?data:new Blob([data]));
+    const a=document.createElement('a');a.href=url;a.download=filename;document.body.appendChild(a);a.click();a.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),5000);return;
+  }
+  try{await DL.save({filename,data});}
+  catch(e){if(e&&e.code==='declined')return;toast('저장하지 못했어요: '+(e&&e.message||e&&e.code||'알 수 없는 오류'))}
+}
+$('#cards').addEventListener('change',e=>{
+  const cb=e.target.closest('input[type=checkbox]');if(!cb)return;
+  const card=cb.closest('.card'),idx=+card.dataset.i,n=NOTICES[idx];
+  n.sections[+cb.dataset.s].items[+cb.dataset.t].on=cb.checked;
+  cb.closest('label').classList.toggle('off',!cb.checked);
+  const off=n.sections.reduce((a,s)=>a+s.items.filter(i=>!i.on).length,0);
+  const total=n.sections.reduce((a,s)=>a+s.items.length,0);
+  card.querySelector('.meta').innerHTML=card.querySelector('.meta').innerHTML.replace(/ · 항목.*$/,` · 항목 ${total}개${off?` · <b>${off}개 제외</b>`:''}`);
+  paint(idx);
+});
+$('#cards').addEventListener('click',async e=>{
+  const b=e.target.closest('button[data-act]');if(!b)return;
+  const idx=+b.closest('.card').dataset.i,n=NOTICES[idx],cs=canvases.get(idx),c=cs&&cs[0];
+  if(b.dataset.act==='copytxt'){
+    try{await navigator.clipboard.writeText(cleanText(n));toast('정리된 문구를 복사했어요.')}catch(err){toast('복사가 막혀 있어요.')}
+    return;
+  }
+  if(!c){toast('보낼 항목이 없어요.');return}
+  const copy=async cv=>{
+    try{await navigator.clipboard.write([new ClipboardItem({'image/png':toBlob(cv)})]);toast('이미지를 복사했어요. 카톡 창에 붙여넣으세요.')}
+    catch(err){toast('이 화면에서는 이미지 복사가 막혀 있어요. PNG 저장을 써 주세요.')}
+  };
+  if(b.dataset.act==='png'){for(let i=0;i<cs.length;i++)await save(fname(n,i+1,cs.length),await toBlob(cs[i]))}
+  if(b.dataset.act==='png1'){const i=+b.dataset.p;await save(fname(n,i+1,cs.length),await toBlob(cs[i]))}
+  if(b.dataset.act==='copy1')await copy(cs[+b.dataset.p]);
+  if(b.dataset.act==='copyimg'){if(cs.length>1)toast('여러 장이에요. 각 장 아래 "이 장 복사"를 눌러 주세요.');else await copy(c)}
+});
+$('#zip').addEventListener('click',async()=>{
+  if(!window.JSZip){toast('ZIP 기능을 불러오지 못했어요.');return}
+  const zip=new JSZip();const used=new Set();
+  for(const [i,cs] of canvases)for(let p=0;p<cs.length;p++){let f=fname(NOTICES[i],p+1,cs.length);while(used.has(f))f=f.replace(/\.png$/,'_2.png');used.add(f);zip.file(f,await toBlob(cs[p]))}
+  const mm=(NOTICES.find(n=>n.mmdd)||{}).mmdd||'0000';
+  await save(`제약사공지_${mm}_전체.zip`,await zip.generateAsync({type:'blob'}));
+});
+$('#go').addEventListener('click',build);
+$('#theme').value=THEME;
+$('#split').value=SPLIT;
+$('#split').addEventListener('change',async e=>{SPLIT=e.target.value;try{localStorage.setItem('notice-split',SPLIT)}catch(err){}
+  for(let i=0;i<NOTICES.length;i++)await paint(i);});
+$('#theme').addEventListener('change',async e=>{THEME=e.target.value;try{localStorage.setItem('notice-theme',THEME)}catch(err){}
+  for(let i=0;i<NOTICES.length;i++)await paint(i);});
+$('#sample').addEventListener('click',()=>{$('#src').value=SAMPLE;build()});
+$('#clear').addEventListener('click',()=>{$('#src').value='';NOTICES=[];$('#cards').innerHTML='';$('#stat').textContent='';updBar();try{localStorage.removeItem('notice-src')}catch(e){}});
+try{const v=localStorage.getItem('notice-src');if(v)$('#src').value=v}catch(e){}
+if(window.claude&&window.claude.use){window.claude.use('downloads').then(d=>{DL=d}).catch(()=>{})}
+window.__notice={parseAll,render,cleanText,fname,build};
+}
+</script>
+</body>
+</html>
