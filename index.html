@@ -221,8 +221,9 @@ function parseAll(raw){
       const rest=asCo?h[2]:l;
       const r=rest.match(/^(.*?)\s*담당자\s*님(.*)$/);
       let pre='',recip=r?r[1].trim():'';
-      const cut=recip.search(/[^.,!?。]*$/);
-      if(cut>0){pre=recip.slice(0,cut).trimEnd()+' ';recip=recip.slice(cut).trim()}
+      // 앞 인사말("안녕하세요. ")만 떼어 냄. 제이센트0.3처럼 이름 속 점은 그대로 둠
+      const g=recip.match(/^(.*(?:[!?。]|[.,](?=\s)|[요다][.,]))\s*(\S.*)$/);
+      if(g){pre=g[1]+' ';recip=g[2]}
       newNotice(company,recip,r?r[2].trim():rest);cur.pre=pre;continue;
     }
     if(!cur){newNotice('(주)에스디메디컬','',l);continue}
